@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 資料安全：connect-src 'none' 讓瀏覽器直接擋掉任何對外傳送資料的動作 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f3a5f">
+<title>文件掃描</title>
+<style>
+  :root { --ink:#1b2430; --muted:#6b7280; --line:#e4e0d6; --bg:#f6f4ef; --card:#fff; --navy:#1f3a5f; --new:#c2410c; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--navy); color:#fff; padding:calc(env(safe-area-inset-top) + 14px) 16px 12px; }
+  h1 { margin:0; font-size:19px; letter-spacing:.5px; }
+  header p { margin:4px 0 0; font-size:12.5px; opacity:.85; }
+  main { max-width:760px; margin:0 auto; padding:14px 12px calc(env(safe-area-inset-bottom) + 40px); }
+  .row { display:flex; gap:10px; }
+  .btn { flex:1; display:flex; align-items:center; justify-content:center; min-height:52px; font:inherit; font-size:17px; text-align:center; border-radius:12px; padding:10px 12px; border:1px solid var(--navy); color:var(--navy); background:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .btn.primary { background:var(--navy); color:#fff; }
+  .btn.danger { border-color:var(--new); color:var(--new); }
+  .btn[disabled], .btn.off { opacity:.45; pointer-events:none; }
+  .btn:focus-within, .btn:focus-visible { outline:3px solid #93b4dd; outline-offset:2px; }
+  .vh { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+  .meta { color:var(--muted); font-size:14px; margin:14px 4px 8px; }
+  .warn { background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14.5px; margin-top:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
+  .pg { position:relative; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; aspect-ratio:210/297; }
+  .pg img { width:100%; height:100%; object-fit:contain; display:block; }
+  .pg span { position:absolute; left:6px; top:6px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
+  .empty { text-align:center; color:var(--muted); padding:36px 0; font-size:15px; line-height:1.7; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:14px; }
+  .card h2 { margin:0 0 4px; font-size:16px; }
+  .card .sub { font-size:13.5px; color:var(--muted); margin-bottom:12px; word-break:break-all; }
+  .stack { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+  [hidden] { display:none !important; }
+  #toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 30px); transform:translateX(-50%); background:#111; color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>文件掃描</h1>
+  <p>照片只留在這支手機裡處理，不會上傳到任何地方</p>
+</header>
+<main>
+  <div class="row">
+    <label class="btn primary" id="lbCam">拍照
+      <input class="vh" id="cam" type="file" accept="image/*" capture="environment">
+    </label>
+    <label class="btn" id="lbAlbum">從相簿選取
+      <input class="vh" id="album" type="file" accept="image/*" multiple>
+    </label>
+  </div>
+
+  <div id="warn"></div>
+  <div class="meta" id="meta" aria-live="polite"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">還沒有照片<br>按上面的「拍照」開始，拍完一頁可以再按一次拍下一頁</div>
+
+  <div class="stack" id="actions" hidden>
+    <button class="btn primary" id="make">產生 PDF</button>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <h2>PDF 已完成</h2>
+    <div class="sub" id="resultSub"></div>
+    <div class="row">
+      <button class="btn primary" id="share">分享</button>
+      <button class="btn" id="download">下載</button>
+    </div>
+  </div>
+
+  <div class="stack" id="clearBox" hidden>
+    <button class="btn danger" id="clear">清除本次文件</button>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script>
+"use strict";
+// ── 設定（第 2 階段會改成可調整）──
+const MAX_SIDE = 2000;       // 長邊縮到 2000 px，約等於 A4 200 DPI
+const JPEG_QUALITY = 0.7;
+const A4 = [595.28, 841.89]; // A4 的寬、高（PDF 單位：點）
+
+// 所有照片只放在記憶體的這個陣列裡，不寫入 localStorage / IndexedDB
+let pages = [];   // { blob, w, h, url }
+let pdfFile = null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const fmtSize = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB";
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 2600);
+}
+function warn(msg) { $("warn").innerHTML = ""; if (msg) { const d = document.createElement("div"); d.className = "warn"; d.textContent = msg; $("warn").appendChild(d); } }
+
+function todayName() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.pdf`;
+}
+
+// 讀取一張照片 → 依手機拍攝方向轉正 → 縮小 → 轉成 JPEG
+async function processPhoto(file) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", JPEG_QUALITY));
+    cv.width = cv.height = 0;   // 立刻釋放記憶體（iPhone 記憶體較少）
+    img.src = "";
+    if (!blob) throw new Error("toBlob failed");
+    return { blob, w, h, url: URL.createObjectURL(blob) };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+async function addFiles(fileList) {
+  const files = [...fileList];
+  if (!files.length || busy) return;
+  setBusy(true); warn(""); dropPdf();
+  let failed = 0;
+  for (let i = 0; i < files.length; i++) {
+    $("meta").textContent = `處理中…（${i + 1}／${files.length}）`;
+    try { pages.push(await processPhoto(files[i])); }
+    catch (e) { failed++; }
+    render(true);
+  }
+  setBusy(false); render();
+  if (failed) warn(`有 ${failed} 張照片無法讀取，已略過。請改用「拍照」重新拍攝，或選擇其他照片。`);
+}
+
+function render(keepMeta) {
+  const grid = $("grid");
+  // 只補上新增的縮圖，避免整個重畫
+  while (grid.children.length > pages.length) grid.lastChild.remove();
+  for (let i = grid.children.length; i < pages.length; i++) {
+    const d = document.createElement("div"); d.className = "pg";
+    const im = document.createElement("img"); im.src = pages[i].url; im.alt = `第 ${i + 1} 頁`;
+    const s = document.createElement("span"); s.textContent = i + 1;
+    d.append(im, s); grid.appendChild(d);
+  }
+  const has = pages.length > 0;
+  $("empty").hidden = has;
+  $("actions").hidden = !has;
+  $("clearBox").hidden = !has;
+  if (!keepMeta) {
+    const total = pages.reduce((s, p) => s + p.blob.size, 0);
+    $("meta").textContent = has ? `共 ${pages.length} 頁，預估約 ${fmtSize(total)}` : "";
+  }
+}
+
+function setBusy(b) {
+  busy = b;
+  $("lbCam").classList.toggle("off", b); $("lbAlbum").classList.toggle("off", b);
+  $("make").disabled = b; $("clear").disabled = b;
+}
+
+function dropPdf() { pdfFile = null; $("result").hidden = true; }
+
+async function makePdf() {
+  if (!pages.length || busy) return;
+  setBusy(true); warn("");
+  $("make").textContent = "產生中…";
+  try {
+    const doc = await PDFLib.PDFDocument.create();
+    for (const p of pages) {
+      const img = await doc.embedJpg(await p.blob.arrayBuffer());
+      // 橫拍的照片用橫向 A4，直拍用直向 A4；影像等比例縮放後置中
+      const [pw, ph] = p.w > p.h ? [A4[1], A4[0]] : A4;
+      const s = Math.min(pw / p.w, ph / p.h);
+      const page = doc.addPage([pw, ph]);
+      page.drawImage(img, { x: (pw - p.w * s) / 2, y: (ph - p.h * s) / 2, width: p.w * s, height: p.h * s });
+    }
+    const bytes = await doc.save();
+    pdfFile = new File([bytes], todayName(), { type: "application/pdf" });
+    $("resultSub").textContent = `${pdfFile.name}・${pages.length} 頁・${fmtSize(pdfFile.size)}`;
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
+    $("share").hidden = !canShare;
+    $("download").classList.toggle("primary", !canShare);
+    $("result").hidden = false;
+    $("result").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) {
+    warn("產生 PDF 失敗。請按「清除本次文件」後重新拍攝；如果頁數很多，請分成兩份。");
+  } finally {
+    $("make").textContent = "產生 PDF";
+    setBusy(false);
+  }
+}
+
+async function sharePdf() {
+  if (!pdfFile) return;
+  try { await navigator.share({ files: [pdfFile], title: pdfFile.name }); }
+  catch (e) { if (e && e.name !== "AbortError") toast("無法開啟分享，請改按「下載」"); }
+}
+
+function downloadPdf() {
+  if (!pdfFile) return;
+  const url = URL.createObjectURL(pdfFile);
+  const a = document.createElement("a");
+  a.href = url; a.download = pdfFile.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast("已開始下載 " + pdfFile.name);
+}
+
+// 清除記憶體中的所有影像與 PDF
+function clearAll() {
+  for (const p of pages) URL.revokeObjectURL(p.url);
+  pages = []; dropPdf(); warn("");
+  $("grid").innerHTML = "";
+  render();
+}
+
+for (const id of ["cam", "album"]) {
+  $(id).addEventListener("change", e => {
+    const files = e.target.files;
+    addFiles(files).finally(() => { e.target.value = ""; });
+  });
+}
+$("make").addEventListener("click", makePdf);
+$("share").addEventListener("click", sharePdf);
+$("download").addEventListener("click", downloadPdf);
+$("clear").addEventListener("click", () => {
+  if (confirm("確定要清除本次所有照片嗎？")) { clearAll(); toast("已清除"); }
+});
+// 關閉或離開頁面時清除（切換到 WhatsApp 等分享畫面不會觸發）
+window.addEventListener("pagehide", e => { if (!e.persisted) clearAll(); });
+render();
+</script>
+</body>
+</html>
