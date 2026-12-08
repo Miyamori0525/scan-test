@@ -61,6 +61,15 @@
   .sheet .panel { background:var(--bg); padding:12px 12px calc(env(safe-area-inset-bottom) + 12px); display:flex; flex-direction:column; gap:10px; }
   .sheet .panel p { margin:0; font-size:13px; color:var(--muted); }
   .sheet .panel .btn { min-height:48px; font-size:16px; }
+  .sheet .panel .tools { gap:8px; }
+  .sheet .panel .tools .btn { padding:6px 2px; font-size:15.5px; }
+  .sheet .panel #vAll { min-height:42px; font-size:15px; }
+  .fname { display:flex; align-items:center; gap:10px; }
+  .fname label { font-size:15px; white-space:nowrap; }
+  .fname .box { flex:1; min-width:0; display:flex; align-items:center; background:#fff; border:1px solid var(--navy); border-radius:12px; padding-right:12px; }
+  .fname .box:focus-within { outline:3px solid #93b4dd; outline-offset:2px; }
+  .fname input { flex:1; min-width:0; font:inherit; font-size:16px; color:var(--ink); border:0; background:transparent; padding:12px 4px 12px 14px; outline:none; }
+  .fname .ext { color:var(--muted); font-size:16px; }
   #cropper { z-index:21; }
   #cStage { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; touch-action:none; overflow:hidden; }
   #cBox { position:relative; }
@@ -107,6 +116,13 @@
         <button type="button" data-mb="10">10MB</button>
       </div>
     </div>
+    <div class="fname">
+      <label for="fname">檔名</label>
+      <div class="box">
+        <input id="fname" type="text" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <span class="ext">.pdf</span>
+      </div>
+    </div>
     <button class="btn primary" id="make">產生 PDF</button>
   </div>
 
@@ -133,11 +149,20 @@
       <button type="button" data-mode="gray">灰階</button>
       <button type="button" data-mode="bw">黑白</button>
     </div>
-    <div class="row" id="vTools">
+    <div class="row tools">
       <button class="btn" id="vCrop">調整裁切</button>
+      <button class="btn" id="vRot">旋轉</button>
       <button class="btn" id="vEnh" aria-pressed="false"></button>
     </div>
-    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。頁面有陰影或太暗時，可以打開「增強」。</p>
+    <div class="row tools">
+      <button class="btn" id="vPrev">往前移</button>
+      <button class="btn" id="vNext">往後移</button>
+      <label class="btn" id="lbRetake">重拍
+        <input class="vh" id="retake" type="file" accept="image/*" capture="environment">
+      </label>
+      <button class="btn danger" id="vDel">刪除</button>
+    </div>
+    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。有陰影或太暗時可以打開「增強」。</p>
     <button class="btn" id="vAll"></button>
   </div>
 </div>
@@ -184,7 +209,7 @@ const MODE_NAME = { color: "彩色", gray: "灰階", bw: "黑白" };
 
 // 所有照片只放在記憶體的這個陣列裡，不寫入 localStorage / IndexedDB
 // 每頁：{ master: 原始照片底稿, mw, mh, corners: 四角（底稿座標，null=整張）, flag: 是否標示「未裁切」,
-//         enhance, mode, prep: 裁切＋增強後的影像, w, h, cache: Map(品質或 "bw" → { blob, size, bits?, url? }) }
+//         rot: 順時針旋轉幾個 90 度, enhance, mode, prep: 裁切＋旋轉＋增強後的影像, w, h, cache: Map(品質或 "bw" → { blob, size, bits?, url? }) }
 let pages = [];
 let quality = LADDER[0];
 let targetMB = 5;
@@ -206,10 +231,17 @@ function setWarn(id, msg) {
   if (msg) { const d = document.createElement("div"); d.className = "warn"; d.textContent = msg; $(id).appendChild(d); }
 }
 
-function todayName() {
+function today() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.pdf`;
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
+// 檔名：移除不能使用的符號（/ \ : * ? " < > | 與控制字元）、多打的 .pdf、頭尾的空白與句點；空白時用今天日期
+function cleanName(raw) {
+  let s = String(raw || "").replace(/[\/\\:*?"<>|\u0000-\u001f\u007f]/g, "");
+  s = s.replace(/(\.pdf)+\s*$/i, "").replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "");
+  return s.slice(0, 80);
+}
+const pdfName = () => (cleanName($("fname").value) || today()) + ".pdf";
 
 // ── 影像處理（全部在這支裝置的瀏覽器裡完成）──
 const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("toBlob")), type, q));
@@ -384,13 +416,25 @@ function enhance(cvs) {
   }
 }
 
-// 產生某一頁「裁切＋增強後」的影像（之後的彩色／灰階／黑白與壓縮都從這張做）
+// 把畫布順時針旋轉 r 個 90 度，回傳新的畫布（原畫布會被釋放）
+function rotated(src, r) {
+  if (!(r % 4)) return src;
+  const odd = r % 2 === 1, c = newCanvas(odd ? src.height : src.width, odd ? src.width : src.height);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate(r * Math.PI / 2);
+  ctx.drawImage(src, -src.width / 2, -src.height / 2);
+  freeCanvas(src);
+  return c;
+}
+
+// 產生某一頁「裁切＋旋轉＋增強後」的影像（之後的彩色／灰階／黑白與壓縮都從這張做）
 async function prepare(p, decoded) {
   const src = decoded || await decodeToCanvas(p.master, MASTER_SIDE);
   let out = null;
   try {
     if (cvUp && p.corners) { try { out = warp(src, p.corners); } catch (e) { out = null; } }
     if (!out) out = scaledCopy(src, MAX_SIDE);
+    out = rotated(out, p.rot);
     if (cvUp && p.enhance) { try { enhance(out); } catch (e) { /* 增強失敗就用未增強的影像 */ } }
     p.prep = await toBlob(out, "image/jpeg", 0.92);
     p.w = out.width; p.h = out.height;
@@ -467,11 +511,12 @@ async function ensure(p, q) {
 }
 
 // 讀取一張新照片 → 留下底稿 → 自動找四角 → 裁切增強 → 先用預設品質處理好
-async function processPhoto(file) {
+async function processPhoto(file, like) {
   const src = await decodeToCanvas(file, MASTER_SIDE);
   try {
     const p = { master: await toBlob(src, "image/jpeg", MASTER_Q), mw: src.width, mh: src.height,
-                corners: null, flag: false, enhance: false, mode: "color", prep: null, w: 0, h: 0, cache: new Map() };
+                corners: null, flag: false, rot: 0,
+                enhance: like ? like.enhance : false, mode: like ? like.mode : "color", prep: null, w: 0, h: 0, cache: new Map() };
     if (!cvUp) $("meta").textContent = "正在準備裁邊功能（第一次使用需要下載，請稍候）…";
     if (await waitCv()) {
       const q = detectCorners(src);
@@ -541,6 +586,42 @@ function toggleEnhance() {
   return work(async () => { $("vTitle").textContent = "處理中…"; p.enhance = !p.enhance; invalidate(p); });
 }
 
+function rotatePage() {
+  const p = pages[viewing];
+  if (!p) return;
+  return work(async () => { $("vTitle").textContent = "處理中…"; p.rot = (p.rot + 1) % 4; invalidate(p); });
+}
+
+function movePage(d) {
+  const i = viewing, j = i + d;
+  if (busy || !pages[i] || j < 0 || j >= pages.length) return;
+  [pages[i], pages[j]] = [pages[j], pages[i]];
+  viewing = j; dropPdf(); render();
+}
+
+function discard(p) { clearCache(p); p.master = null; p.prep = null; }   // 立刻釋放這一頁的影像
+
+function deletePage() {
+  const i = viewing, p = pages[i];
+  if (busy || !p || !confirm(`確定要刪除第 ${i + 1} 頁嗎？`)) return;
+  closeViewer();
+  pages.splice(i, 1); discard(p);
+  return work(async () => {}).then(() => toast(`已刪除第 ${i + 1} 頁`));
+}
+
+function retakePage(file) {
+  const i = viewing, old = pages[i];
+  if (!old || !file) return Promise.resolve();
+  return work(async () => {
+    $("vTitle").textContent = "處理中…";
+    let np;
+    try { np = await processPhoto(file, old); }
+    catch (e) { toast("照片無法讀取，原本的頁面保留不變"); return; }
+    if (pages[i] !== old) { discard(np); return; }
+    pages[i] = np; discard(old);
+  });
+}
+
 function setTarget(mb) {
   if (mb === targetMB) return;
   targetMB = mb;
@@ -597,9 +678,11 @@ function updateViewer() {
   const e = shown(p);
   if (e) $("vImg").src = urlOf(e);
   $("vImg").alt = `第 ${viewing + 1} 頁`;
-  $("vTitle").textContent = `第 ${viewing + 1} 頁・${MODE_NAME[p.mode]}・${e ? fmtSize(e.size) : ""}` + (p.flag ? "・未裁切" : "");
+  $("vTitle").textContent = `第 ${viewing + 1} 頁，共 ${pages.length} 頁・${MODE_NAME[p.mode]}・${e ? fmtSize(e.size) : ""}` + (p.flag ? "・未裁切" : "");
   for (const b of $("segMode").children) b.classList.toggle("on", b.dataset.mode === p.mode);
-  $("vTools").hidden = !cvUp;
+  $("vCrop").hidden = $("vEnh").hidden = !cvUp;
+  $("vPrev").disabled = busy || viewing === 0;
+  $("vNext").disabled = busy || viewing === pages.length - 1;
   $("vEnh").textContent = p.enhance ? "增強：開" : "增強：關";
   $("vEnh").setAttribute("aria-pressed", p.enhance);
   $("vEnh").classList.toggle("primary", p.enhance);
@@ -609,8 +692,8 @@ function updateViewer() {
 
 function setBusy(b) {
   busy = b;
-  $("lbCam").classList.toggle("off", b); $("lbAlbum").classList.toggle("off", b);
-  for (const el of document.querySelectorAll("#make,#clear,#vAll,#vDone,#vCrop,#vEnh,.seg button")) el.disabled = b;
+  for (const id of ["lbCam", "lbAlbum", "lbRetake"]) $(id).classList.toggle("off", b);
+  for (const el of document.querySelectorAll("#make,#clear,#vAll,#vDone,#vCrop,#vEnh,#vRot,#vPrev,#vNext,#vDel,.seg button")) el.disabled = b;
 }
 
 function dropPdf() { pdfFile = null; $("result").hidden = true; }
@@ -738,8 +821,8 @@ async function makePdf() {
       }
     }
     const bytes = await doc.save();
-    pdfFile = new File([bytes], todayName(), { type: "application/pdf" });
-    $("resultSub").textContent = `${pdfFile.name}・${pages.length} 頁・${fmtSize(pdfFile.size)}` + (pdfFile.size > targetMB * MB ? `（超過 ${targetMB}MB 上限）` : "");
+    pdfFile = new File([bytes], pdfName(), { type: "application/pdf" });
+    showResult();
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
     $("share").hidden = !canShare;
     $("download").classList.toggle("primary", !canShare);
@@ -751,6 +834,10 @@ async function makePdf() {
     $("make").textContent = "產生 PDF";
     setBusy(false);
   }
+}
+
+function showResult() {
+  $("resultSub").textContent = `${pdfFile.name}・${pages.length} 頁・${fmtSize(pdfFile.size)}` + (pdfFile.size > targetMB * MB ? `（超過 ${targetMB}MB 上限）` : "");
 }
 
 async function sharePdf() {
@@ -772,8 +859,9 @@ function downloadPdf() {
 // 清除記憶體中的所有影像與 PDF
 function clearAll() {
   closeCropper(); closeViewer();
-  for (const p of pages) { clearCache(p); p.master = null; p.prep = null; }
+  for (const p of pages) discard(p);
   pages = []; quality = LADDER[0]; dropPdf();
+  $("fname").value = today();   // 檔名可能含客戶姓名，清除時一併還原
   setWarn("warnFail", ""); setWarn("warnOver", "");
   render();
 }
@@ -789,6 +877,23 @@ $("segMode").addEventListener("click", e => { const b = e.target.closest("button
 $("vAll").addEventListener("click", () => { const p = pages[viewing]; if (p) setMode(p.mode, true); });
 $("vDone").addEventListener("click", closeViewer);
 $("vCrop").addEventListener("click", openCropper);
+$("vRot").addEventListener("click", rotatePage);
+$("vPrev").addEventListener("click", () => movePage(-1));
+$("vNext").addEventListener("click", () => movePage(1));
+$("vDel").addEventListener("click", deletePage);
+$("retake").addEventListener("change", e => {
+  const f = e.target.files[0];
+  retakePage(f).finally(() => { e.target.value = ""; });
+});
+// 檔名：輸入時即時套用到已產生的 PDF；離開欄位時把清理後的結果顯示出來
+$("fname").addEventListener("input", () => {
+  if (pdfFile) { pdfFile = new File([pdfFile], pdfName(), { type: "application/pdf" }); showResult(); }
+});
+$("fname").addEventListener("change", () => {
+  const raw = $("fname").value, c = cleanName(raw) || today();
+  if (c !== raw) { $("fname").value = c; if (raw.trim()) toast("已整理檔名（移除不能使用的符號）"); }
+});
+$("fname").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
 $("vEnh").addEventListener("click", toggleEnhance);
 $("cCancel").addEventListener("click", closeCropper);
 $("cAuto").addEventListener("click", cropAuto);
@@ -803,6 +908,7 @@ $("clear").addEventListener("click", () => {
 });
 // 關閉或離開頁面時清除（切換到 WhatsApp 等分享畫面不會觸發）
 window.addEventListener("pagehide", e => { if (!e.persisted) clearAll(); });
+$("fname").value = today();
 render();
 </script>
 </body>
