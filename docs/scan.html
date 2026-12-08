@@ -9,32 +9,65 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src data:; form-action 'none'; object-src 'none'; base-uri 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#14243a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="表格查詢">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>文件掃描</title>
+<!-- 沿用「表格查詢」頁右上角的深色／淺色設定（只讀取這一個偏好，不存任何影像） -->
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
-  :root { --ink:#1b2430; --muted:#6b7280; --line:#e4e0d6; --bg:#f6f4ef; --card:#fff; --navy:#1f3a5f; --new:#c2410c; --warn:#b45309; }
+  /* 顏色與「表格查詢」頁（index.html）相同，含深色模式 */
+  :root {
+    --bg:#f4f1ea; --paper:#fffdf9; --ink:#17212e; --muted:#636a78; --line:#e7e1d4;
+    --hd:#14243a; --hd-2:#1d3352; --pri:#1a2f4b; --pri-ink:#fff; --gold:#b48a4a; --gold-2:#d9bd86;
+    --new:#c2410c; --warn:#9a5a06; --warn-bg:#fcf3e3; --warn-line:#efd6a8;
+    --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+    --navy:var(--pri); --card:var(--paper);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0e141c; --paper:#161f2a; --ink:#ebe6db; --muted:#8b919b; --line:#243040;
+      --hd:#0a111b; --hd-2:#14223a; --pri:#d9bd86; --pri-ink:#1a1408; --gold:#d9bd86; --gold-2:#e8d2a6;
+      --new:#f08a4b; --warn:#f0bf6a; --warn-bg:#2a2010; --warn-line:#4d3a17;
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"] {
+      --bg:#0e141c; --paper:#161f2a; --ink:#ebe6db; --muted:#8b919b; --line:#243040;
+      --hd:#0a111b; --hd-2:#14223a; --pri:#d9bd86; --pri-ink:#1a1408; --gold:#d9bd86; --gold-2:#e8d2a6;
+      --new:#f08a4b; --warn:#f0bf6a; --warn-bg:#2a2010; --warn-line:#4d3a17;
+      color-scheme:dark;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); }
-  header { position:sticky; top:0; z-index:5; background:var(--navy); color:#fff; padding:calc(env(safe-area-inset-top) + 14px) 16px 12px; }
-  h1 { margin:0; font-size:19px; letter-spacing:.5px; }
-  header p { margin:4px 0 0; font-size:12.5px; opacity:.85; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  header { position:sticky; top:0; z-index:5; color:#fff;
+           background:radial-gradient(120% 140% at 100% 0%, rgba(217,189,134,.16), transparent 55%), linear-gradient(180deg, var(--hd-2), var(--hd));
+           padding:calc(env(safe-area-inset-top) + 6px) 16px 12px; box-shadow:0 6px 20px rgba(10,17,27,.18); }
+  header .back { display:inline-flex; align-items:center; min-height:40px; padding-right:14px; color:var(--gold-2); font-size:14.5px; text-decoration:none; }
+  header .back:focus-visible { outline:2px solid var(--gold-2); outline-offset:2px; border-radius:6px; }
+  h1 { margin:0; font-family:var(--serif); font-weight:700; font-size:20px; letter-spacing:1.5px; line-height:1.15; }
+  header p { margin:5px 0 0; font-size:12.5px; letter-spacing:.3px; color:rgba(255,255,255,.66); }
+  header p b { font-weight:400; color:#9fd8b4; }
   main { max-width:760px; margin:0 auto; padding:14px 12px calc(env(safe-area-inset-bottom) + 40px); }
   .row { display:flex; gap:10px; }
   button { font:inherit; color:inherit; -webkit-tap-highlight-color:transparent; }
-  .btn { flex:1; display:flex; align-items:center; justify-content:center; min-height:52px; font:inherit; font-size:17px; text-align:center; border-radius:12px; padding:10px 12px; border:1px solid var(--navy); color:var(--navy); background:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .btn.primary { background:var(--navy); color:#fff; }
+  .btn { flex:1; display:flex; align-items:center; justify-content:center; min-height:52px; font:inherit; font-size:17px; text-align:center; border-radius:12px; padding:10px 12px; border:1px solid var(--navy); color:var(--navy); background:var(--paper); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .btn.primary { background:var(--pri); color:var(--pri-ink); font-weight:600; }
   .btn.danger { border-color:var(--new); color:var(--new); }
   .btn[disabled], .btn.off { opacity:.45; pointer-events:none; }
-  .btn:focus-within, .btn:focus-visible, .pg:focus-visible, .seg button:focus-visible { outline:3px solid #93b4dd; outline-offset:2px; }
+  .btn:focus-within, .btn:focus-visible, .pg:focus-visible, .seg button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
   .vh { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
   .meta { color:var(--muted); font-size:14px; margin:14px 4px 8px; }
   .hint { color:var(--muted); font-size:13px; margin:8px 4px 0; }
-  .warn { background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14.5px; line-height:1.55; margin-top:12px; }
+  .warn { background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14.5px; line-height:1.55; margin-top:12px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
   .pg { display:block; width:100%; padding:0; text-align:center; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; }
   .pg .im { position:relative; aspect-ratio:210/297; background:#fff; }
   .pg img { width:100%; height:100%; object-fit:contain; display:block; }
-  .pg .no { position:absolute; left:6px; top:6px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
+  .pg .no { position:absolute; left:6px; top:6px; background:var(--pri); color:var(--pri-ink); font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
   .pg .chk { position:absolute; left:0; right:0; bottom:0; background:var(--new); color:#fff; font-size:12px; font-weight:700; padding:3px 0; }
   .pg .cap { font-size:12.5px; color:var(--muted); padding:5px 2px 6px; border-top:1px solid var(--line); white-space:nowrap; }
   .pg .cap b { color:var(--navy); font-weight:600; }
@@ -45,17 +78,17 @@
   .stack { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
   .limit { display:flex; align-items:center; gap:12px; }
   .limit > span { font-size:15px; white-space:nowrap; }
-  .seg { flex:1; display:flex; border:1px solid var(--navy); border-radius:12px; overflow:hidden; background:#fff; }
-  .seg button { flex:1; min-height:46px; border:0; background:#fff; color:var(--navy); font-size:16px; cursor:pointer; }
+  .seg { flex:1; display:flex; border:1px solid var(--navy); border-radius:12px; overflow:hidden; background:var(--paper); }
+  .seg button { flex:1; min-height:46px; border:0; background:var(--paper); color:var(--navy); font-size:16px; cursor:pointer; }
   .seg button + button { border-left:1px solid var(--navy); }
-  .seg button.on { background:var(--navy); color:#fff; font-weight:600; }
+  .seg button.on { background:var(--pri); color:var(--pri-ink); font-weight:600; }
   .seg button[disabled] { opacity:.45; }
   [hidden] { display:none !important; }
   /* 全螢幕畫面：放大檢查（viewer）與調整裁切（cropper）共用 */
   .sheet { position:fixed; inset:0; z-index:20; background:#15181d; display:flex; flex-direction:column; }
   .sheet .top { display:flex; align-items:center; gap:10px; color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
   .sheet .top div { flex:1; font-size:16px; }
-  .sheet .top .btn { flex:0 0 auto; min-height:44px; padding:6px 20px; border-color:#fff; }
+  .sheet .top .btn { flex:0 0 auto; min-height:44px; padding:6px 20px; border-color:transparent; }
   .sheet .img { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:0 8px; }
   .sheet .img > img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; }
   .sheet .panel { background:var(--bg); padding:12px 12px calc(env(safe-area-inset-bottom) + 12px); display:flex; flex-direction:column; gap:10px; }
@@ -66,8 +99,8 @@
   .sheet .panel #vAll { min-height:42px; font-size:15px; }
   .fname { display:flex; align-items:center; gap:10px; }
   .fname label { font-size:15px; white-space:nowrap; }
-  .fname .box { flex:1; min-width:0; display:flex; align-items:center; background:#fff; border:1px solid var(--navy); border-radius:12px; padding-right:12px; }
-  .fname .box:focus-within { outline:3px solid #93b4dd; outline-offset:2px; }
+  .fname .box { flex:1; min-width:0; display:flex; align-items:center; background:var(--paper); border:1px solid var(--navy); border-radius:12px; padding-right:12px; }
+  .fname .box:focus-within { outline:3px solid var(--gold); outline-offset:2px; }
   .fname input { flex:1; min-width:0; font:inherit; font-size:16px; color:var(--ink); border:0; background:transparent; padding:12px 4px 12px 14px; outline:none; }
   .fname .ext { color:var(--muted); font-size:16px; }
   #cropper { z-index:21; }
@@ -84,7 +117,7 @@
   #camShot::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
   #camShot:active::after { inset:9px; }
   #camShot[disabled] { opacity:.4; }
-  #camShot:focus-visible { outline:3px solid #93b4dd; outline-offset:3px; }
+  #camShot:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
   #cStage { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; touch-action:none; overflow:hidden; }
   #cBox { position:relative; }
   #cBox img { width:100%; height:100%; display:block; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; pointer-events:none; }
@@ -102,8 +135,9 @@
 </head>
 <body>
 <header>
+  <a class="back" href="./">‹ 返回表格查詢</a>
   <h1>文件掃描</h1>
-  <p>照片只留在這支手機裡處理，不會上傳到任何地方</p>
+  <p>照片只留在這支手機裡處理，不會上傳到任何地方<b id="offline" hidden>・已可離線使用</b></p>
 </header>
 <main>
   <div class="row src">
@@ -1018,6 +1052,17 @@ $("clear").addEventListener("click", () => {
 window.addEventListener("pagehide", e => { if (!e.persisted) clearAll(); });
 $("fname").value = today();
 render();
+
+// 離線使用：向本站的 service worker 登記，並請它把掃描頁的程式檔存進手機。
+// 存的只有程式（scan.html 與 lib/ 內的套件），照片與 PDF 不會經過它，也不會被存下來。
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", e => {
+    if (e.data && e.data.type === "scan-cached") $("offline").hidden = !e.data.ok;
+  });
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready)
+    .then(reg => { if (reg.active) reg.active.postMessage({ type: "cache-scan" }); })
+    .catch(() => {});
+}
 </script>
 </body>
 </html>
