@@ -367,9 +367,17 @@ function enhance(cvs) {
     const floor = cv.minMaxLoc(g).maxVal * 0.4;
     const fm = new cv.Mat(small.rows, small.cols, small.type(), new cv.Scalar(floor, floor, floor)); mats.push(fm);
     cv.max(small, fm, small);
+    // 紙張的目標色調：取這一頁最亮處的紙色（保留原本偏暖或偏冷的色調），亮度限制在 215～240，
+    // 不拉到純白，這樣看起來仍像原件，淺色的字和細線也不會被洗掉
+    const mm = cv.minMaxLoc(g), px = small.ucharPtr(mm.maxLoc.y, mm.maxLoc.x);
+    const top = Math.max(px[0], px[1], px[2], 1), want = Math.min(240, Math.max(215, top));
+    // 色調只保留四成，其餘拉回中性，避免昏暗燈光下整頁偏藍或偏黃
+    const tc = [0, 1, 2].map(i => want * (0.6 + 0.4 * px[i] / top));
+    const tone = new cv.Mat(h, w, rgb.type(), new cv.Scalar(tc[0], tc[1], tc[2])); mats.push(tone);
     const bg = M(); cv.resize(small, bg, new cv.Size(w, h), 0, 0, cv.INTER_LINEAR);
-    const out = M(); cv.divide(rgb, bg, out, 255);
-    out.convertTo(out, -1, 1.12, -22);   // 略為提高對比
+    const out = M(); cv.divide(rgb, bg, out, 255);   // 除掉陰影：各處亮度變均勻
+    cv.multiply(out, tone, out, 1 / 255);            // 再套回紙張色調
+    out.convertTo(out, -1, 1.06, -12);               // 只略微加深文字
     cv.imshow(cvs, out);
   } finally {
     for (const m of mats) m.delete();
