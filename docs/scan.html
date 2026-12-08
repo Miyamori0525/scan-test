@@ -135,9 +135,9 @@
     </div>
     <div class="row" id="vTools">
       <button class="btn" id="vCrop">調整裁切</button>
-      <button class="btn" id="vEnh" aria-pressed="true"></button>
+      <button class="btn" id="vEnh" aria-pressed="false"></button>
     </div>
-    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。證件或相片如果顏色變淡，請把「增強」關掉。</p>
+    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。頁面有陰影或太暗時，可以打開「增強」。</p>
     <button class="btn" id="vAll"></button>
   </div>
 </div>
@@ -471,7 +471,7 @@ async function processPhoto(file) {
   const src = await decodeToCanvas(file, MASTER_SIDE);
   try {
     const p = { master: await toBlob(src, "image/jpeg", MASTER_Q), mw: src.width, mh: src.height,
-                corners: null, flag: false, enhance: true, mode: "color", prep: null, w: 0, h: 0, cache: new Map() };
+                corners: null, flag: false, enhance: false, mode: "color", prep: null, w: 0, h: 0, cache: new Map() };
     if (!cvUp) $("meta").textContent = "正在準備裁邊功能（第一次使用需要下載，請稍候）…";
     if (await waitCv()) {
       const q = detectCorners(src);
