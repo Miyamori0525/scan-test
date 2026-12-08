@@ -18,25 +18,45 @@
   header p { margin:4px 0 0; font-size:12.5px; opacity:.85; }
   main { max-width:760px; margin:0 auto; padding:14px 12px calc(env(safe-area-inset-bottom) + 40px); }
   .row { display:flex; gap:10px; }
+  button { font:inherit; color:inherit; -webkit-tap-highlight-color:transparent; }
   .btn { flex:1; display:flex; align-items:center; justify-content:center; min-height:52px; font:inherit; font-size:17px; text-align:center; border-radius:12px; padding:10px 12px; border:1px solid var(--navy); color:var(--navy); background:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .btn.primary { background:var(--navy); color:#fff; }
   .btn.danger { border-color:var(--new); color:var(--new); }
   .btn[disabled], .btn.off { opacity:.45; pointer-events:none; }
-  .btn:focus-within, .btn:focus-visible { outline:3px solid #93b4dd; outline-offset:2px; }
+  .btn:focus-within, .btn:focus-visible, .pg:focus-visible, .seg button:focus-visible { outline:3px solid #93b4dd; outline-offset:2px; }
   .vh { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
   .meta { color:var(--muted); font-size:14px; margin:14px 4px 8px; }
-  .warn { background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14.5px; margin-top:12px; }
+  .hint { color:var(--muted); font-size:13px; margin:8px 4px 0; }
+  .warn { background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14.5px; line-height:1.55; margin-top:12px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
-  .pg { position:relative; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; aspect-ratio:210/297; }
+  .pg { display:block; width:100%; padding:0; text-align:center; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; }
+  .pg .im { position:relative; aspect-ratio:210/297; background:#fff; }
   .pg img { width:100%; height:100%; object-fit:contain; display:block; }
-  .pg span { position:absolute; left:6px; top:6px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
+  .pg .no { position:absolute; left:6px; top:6px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
+  .pg .cap { font-size:12.5px; color:var(--muted); padding:5px 2px 6px; border-top:1px solid var(--line); white-space:nowrap; }
+  .pg .cap b { color:var(--navy); font-weight:600; }
   .empty { text-align:center; color:var(--muted); padding:36px 0; font-size:15px; line-height:1.7; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:14px; }
   .card h2 { margin:0 0 4px; font-size:16px; }
   .card .sub { font-size:13.5px; color:var(--muted); margin-bottom:12px; word-break:break-all; }
   .stack { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+  .limit { display:flex; align-items:center; gap:12px; }
+  .limit > span { font-size:15px; white-space:nowrap; }
+  .seg { flex:1; display:flex; border:1px solid var(--navy); border-radius:12px; overflow:hidden; background:#fff; }
+  .seg button { flex:1; min-height:46px; border:0; background:#fff; color:var(--navy); font-size:16px; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--navy); }
+  .seg button.on { background:var(--navy); color:#fff; font-weight:600; }
+  .seg button[disabled] { opacity:.45; }
   [hidden] { display:none !important; }
-  #toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 30px); transform:translateX(-50%); background:#111; color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; text-align:center; }
+  #viewer { position:fixed; inset:0; z-index:20; background:#15181d; display:flex; flex-direction:column; }
+  #viewer .top { display:flex; align-items:center; gap:10px; color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
+  #viewer .top div { flex:1; font-size:16px; }
+  #viewer .top .btn { flex:0 0 auto; min-height:44px; padding:6px 20px; border-color:#fff; }
+  #viewer .img { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:0 8px; }
+  #viewer img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; }
+  #viewer .panel { background:var(--bg); padding:12px 12px calc(env(safe-area-inset-bottom) + 12px); display:flex; flex-direction:column; gap:10px; }
+  #viewer .panel p { margin:0; font-size:13px; color:var(--muted); }
+  #toast { position:fixed; z-index:30; left:50%; bottom:calc(env(safe-area-inset-bottom) + 30px); transform:translateX(-50%); background:#111; color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; text-align:center; }
 </style>
 </head>
 <body>
@@ -54,12 +74,21 @@
     </label>
   </div>
 
-  <div id="warn"></div>
+  <div id="warnFail"></div>
   <div class="meta" id="meta" aria-live="polite"></div>
   <div class="grid" id="grid"></div>
+  <div class="hint" id="hint" hidden>點一下頁面可以放大檢查，並切換彩色／灰階／黑白</div>
   <div class="empty" id="empty">還沒有照片<br>按上面的「拍照」開始，拍完一頁可以再按一次拍下一頁</div>
+  <div id="warnOver" aria-live="polite"></div>
 
   <div class="stack" id="actions" hidden>
+    <div class="limit">
+      <span>檔案上限</span>
+      <div class="seg" id="segLimit">
+        <button type="button" data-mb="5">5MB</button>
+        <button type="button" data-mb="10">10MB</button>
+      </div>
+    </div>
     <button class="btn primary" id="make">產生 PDF</button>
   </div>
 
@@ -76,39 +105,68 @@
     <button class="btn danger" id="clear">清除本次文件</button>
   </div>
 </main>
+
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="檢查頁面">
+  <div class="top"><div id="vTitle"></div><button class="btn" id="vDone">完成</button></div>
+  <div class="img"><img id="vImg" alt=""></div>
+  <div class="panel">
+    <div class="seg" id="segMode">
+      <button type="button" data-mode="color">彩色</button>
+      <button type="button" data-mode="gray">灰階</button>
+      <button type="button" data-mode="bw">黑白</button>
+    </div>
+    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。</p>
+    <button class="btn" id="vAll"></button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="lib/pdf-lib.min.js"></script>
 <script>
 "use strict";
-// ── 設定（第 2 階段會改成可調整）──
-const MAX_SIDE = 2000;       // 長邊縮到 2000 px，約等於 A4 200 DPI
-const JPEG_QUALITY = 0.7;
-const A4 = [595.28, 841.89]; // A4 的寬、高（PDF 單位：點）
+// ── 設定 ──
+const MAX_SIDE = 2000;                 // 長邊縮到 2000 px，約等於 A4 200 DPI
+const MASTER_Q = 0.92;                 // 記憶體中底稿的品質（切換顏色、調整畫質時從底稿重做）
+const LADDER = [0.7, 0.6, 0.5, 0.4];   // JPEG 品質：預設 0.7，超過上限時逐級往下，最低 0.4（字仍清楚）
+const SAFETY = 0.97;                   // 預留 3% 空間，確保實際檔案不會剛好超過上限
+const MB = 1024 * 1024;
+const A4 = [595.28, 841.89];           // A4 的寬、高（PDF 單位：點）
+const MODE_NAME = { color: "彩色", gray: "灰階", bw: "黑白" };
 
 // 所有照片只放在記憶體的這個陣列裡，不寫入 localStorage / IndexedDB
-let pages = [];   // { blob, w, h, url }
+// 每頁：{ master: 底稿 Blob, w, h, mode, cache: Map(品質或 "bw" → { blob, size, bits?, url? }) }
+let pages = [];
+let quality = LADDER[0];
+let targetMB = 5;
 let pdfFile = null;
 let busy = false;
+let viewing = -1;
 
 const $ = id => document.getElementById(id);
-const fmtSize = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB";
+const fmtSize = n => n < MB ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / MB).toFixed(1) + " MB";
 
 let toastTimer;
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.style.opacity = 1;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 2600);
 }
-function warn(msg) { $("warn").innerHTML = ""; if (msg) { const d = document.createElement("div"); d.className = "warn"; d.textContent = msg; $("warn").appendChild(d); } }
+function setWarn(id, msg) {
+  $(id).innerHTML = "";
+  if (msg) { const d = document.createElement("div"); d.className = "warn"; d.textContent = msg; $(id).appendChild(d); }
+}
 
 function todayName() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.pdf`;
 }
 
-// 讀取一張照片 → 依手機拍攝方向轉正 → 縮小 → 轉成 JPEG
-async function processPhoto(file) {
-  const src = URL.createObjectURL(file);
+// ── 影像處理（全部在這支裝置的瀏覽器裡完成）──
+const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("toBlob")), type, q));
+const freeCanvas = cv => { cv.width = cv.height = 0; };   // 立刻釋放記憶體（iPhone 記憶體較少）
+
+// 把照片（或底稿）解碼到畫布上，依手機拍攝方向轉正，長邊不超過 MAX_SIDE
+async function decodeToCanvas(blob) {
+  const src = URL.createObjectURL(blob);
   try {
     const img = new Image();
     img.src = src;
@@ -118,86 +176,243 @@ async function processPhoto(file) {
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
     const cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
-    const ctx = cv.getContext("2d");
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", JPEG_QUALITY));
-    cv.width = cv.height = 0;   // 立刻釋放記憶體（iPhone 記憶體較少）
     img.src = "";
-    if (!blob) throw new Error("toBlob failed");
-    return { blob, w, h, url: URL.createObjectURL(blob) };
+    return cv;
   } finally {
     URL.revokeObjectURL(src);
   }
 }
 
-async function addFiles(fileList) {
-  const files = [...fileList];
-  if (!files.length || busy) return;
-  setBusy(true); warn(""); dropPdf();
-  let failed = 0;
-  for (let i = 0; i < files.length; i++) {
-    $("meta").textContent = `處理中…（${i + 1}／${files.length}）`;
-    try { pages.push(await processPhoto(files[i])); }
-    catch (e) { failed++; }
-    render(true);
+// 黑白：每個點和「周圍一帶的平均亮度」比較，比周圍明顯暗才算黑。
+// 這樣有陰影的頁面不會整片變黑。回傳 PDF 用的 1 位元資料（每點 1 bit，0=黑 1=白）。
+function toBW(px, w, h) {
+  const n = w * h, g = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
+  const W1 = w + 1, integ = new Uint32Array(W1 * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let rowSum = 0;
+    for (let x = 0; x < w; x++) {
+      rowSum += g[y * w + x];
+      integ[(y + 1) * W1 + x + 1] = integ[y * W1 + x + 1] + rowSum;
+    }
   }
-  setBusy(false); render();
-  if (failed) warn(`有 ${failed} 張照片無法讀取，已略過。請改用「拍照」重新拍攝，或選擇其他照片。`);
+  const r = Math.max(8, Math.round(Math.max(w, h) / 40));
+  const stride = (w + 7) >> 3, bits = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
+      const sum = integ[y1 * W1 + x1] - integ[y0 * W1 + x1] - integ[y1 * W1 + x0] + integ[y0 * W1 + x0];
+      const white = g[y * w + x] * (x1 - x0) * (y1 - y0) * 100 >= sum * 82;
+      if (white) bits[y * stride + (x >> 3)] |= 0x80 >> (x & 7);
+      const j = (y * w + x) * 4, v = white ? 255 : 0;
+      px[j] = px[j + 1] = px[j + 2] = v; px[j + 3] = 255;
+    }
+  }
+  return bits;
 }
 
-function render(keepMeta) {
+// 依顏色模式與品質，把畫布內容轉成要放進 PDF 的資料（會改動畫布內容）
+async function encode(cv, mode, q) {
+  if (mode === "color") {
+    const blob = await toBlob(cv, "image/jpeg", q);
+    return { blob, size: blob.size };
+  }
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  const id = ctx.getImageData(0, 0, cv.width, cv.height), px = id.data;
+  if (mode === "gray") {
+    for (let j = 0; j < px.length; j += 4) px[j] = px[j + 1] = px[j + 2] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
+    ctx.putImageData(id, 0, 0);
+    const blob = await toBlob(cv, "image/jpeg", q);
+    return { blob, size: blob.size };
+  }
+  // 黑白：PDF 內存成 1 位元影像並壓縮；另外做一張 PNG 只供畫面預覽
+  const raw = toBW(px, cv.width, cv.height);
+  ctx.putImageData(id, 0, 0);
+  const bits = PDFLib.PDFContext.create().flateStream(raw).getContents();
+  const blob = await toBlob(cv, "image/png");
+  return { blob, bits, size: bits.length };
+}
+
+const keyOf = (p, q) => p.mode === "bw" ? "bw" : q;
+const cur = p => p.cache.get(keyOf(p, quality));
+const shown = p => cur(p) || p.cache.values().next().value;
+const urlOf = e => e.url || (e.url = URL.createObjectURL(e.blob));
+function clearCache(p) { for (const e of p.cache.values()) if (e.url) URL.revokeObjectURL(e.url); p.cache.clear(); }
+
+async function ensure(p, q) {
+  const k = keyOf(p, q);
+  if (p.cache.has(k)) return;
+  const cv = await decodeToCanvas(p.master);
+  try { p.cache.set(k, await encode(cv, p.mode, q)); }
+  finally { freeCanvas(cv); }
+}
+
+// 讀取一張新照片 → 做成底稿，並先用預設品質處理好
+async function processPhoto(file) {
+  const cv = await decodeToCanvas(file);
+  try {
+    const master = await toBlob(cv, "image/jpeg", MASTER_Q);
+    const p = { master, w: cv.width, h: cv.height, mode: "color", cache: new Map() };
+    p.cache.set(LADDER[0], await encode(cv, "color", LADDER[0]));
+    return p;
+  } finally { freeCanvas(cv); }
+}
+
+// 預估整份 PDF 大小 = 各頁影像 + 少量 PDF 結構
+const estTotal = () => pages.reduce((s, p) => s + (cur(p) ? cur(p).size : 0) + 400, pages.length ? 1500 : 0);
+const limitBytes = () => targetMB * MB * SAFETY;
+
+// 從預設品質開始，超過上限就逐級調低，直到符合或到最低
+async function refit() {
+  for (const q of LADDER) {
+    quality = q;
+    for (let i = 0; i < pages.length; i++) {
+      if (!pages[i].cache.has(keyOf(pages[i], q))) $("meta").textContent = `調整中…（${i + 1}／${pages.length}）`;
+      await ensure(pages[i], q);
+    }
+    if (estTotal() <= limitBytes()) break;
+  }
+}
+
+// 所有會改動頁面的動作都經過這裡：鎖住按鈕 → 執行 → 重新調整畫質 → 更新畫面
+async function work(fn) {
+  if (busy) return;
+  setBusy(true); dropPdf();
+  try { await fn(); await refit(); }
+  catch (e) { setWarn("warnFail", "處理照片時發生問題。請按「清除本次文件」後重新拍攝；如果頁數很多，請分成兩份。"); }
+  finally { setBusy(false); render(); }
+}
+
+function addFiles(fileList) {
+  const files = [...fileList];
+  if (!files.length) return Promise.resolve();
+  return work(async () => {
+    setWarn("warnFail", "");
+    let failed = 0;
+    for (let i = 0; i < files.length; i++) {
+      $("meta").textContent = `處理中…（${i + 1}／${files.length}）`;
+      try { pages.push(await processPhoto(files[i])); }
+      catch (e) { failed++; }
+      render(true);
+    }
+    if (failed) setWarn("warnFail", `有 ${failed} 張照片無法讀取，已略過。請改用「拍照」重新拍攝，或選擇其他照片。`);
+  });
+}
+
+function setMode(mode, all) {
+  const list = (all ? pages : [pages[viewing]]).filter(p => p && p.mode !== mode);
+  if (!list.length) { if (all) toast(`全部頁面都已經是${MODE_NAME[mode]}`); return; }
+  return work(async () => {
+    $("vTitle").textContent = "處理中…";
+    for (const p of list) { clearCache(p); p.mode = mode; }
+  }).then(() => { if (all) toast(`全部 ${pages.length} 頁已改成${MODE_NAME[mode]}`); });
+}
+
+function setTarget(mb) {
+  if (mb === targetMB) return;
+  targetMB = mb;
+  return work(async () => {});
+}
+
+// ── 畫面 ──
+function render(progress) {
   const grid = $("grid");
-  // 只補上新增的縮圖，避免整個重畫
-  while (grid.children.length > pages.length) grid.lastChild.remove();
-  for (let i = grid.children.length; i < pages.length; i++) {
-    const d = document.createElement("div"); d.className = "pg";
-    const im = document.createElement("img"); im.src = pages[i].url; im.alt = `第 ${i + 1} 頁`;
-    const s = document.createElement("span"); s.textContent = i + 1;
-    d.append(im, s); grid.appendChild(d);
-  }
+  grid.innerHTML = "";
+  pages.forEach((p, i) => {
+    const e = shown(p);
+    const b = document.createElement("button"); b.type = "button"; b.className = "pg";
+    b.setAttribute("aria-label", `第 ${i + 1} 頁，${MODE_NAME[p.mode]}，點一下放大`);
+    const box = document.createElement("div"); box.className = "im";
+    const im = document.createElement("img"); im.alt = ""; if (e) im.src = urlOf(e);
+    const no = document.createElement("span"); no.className = "no"; no.textContent = i + 1;
+    const cap = document.createElement("div"); cap.className = "cap";
+    if (p.mode !== "color") { const m = document.createElement("b"); m.textContent = MODE_NAME[p.mode] + "・"; cap.appendChild(m); }
+    cap.appendChild(document.createTextNode(e ? fmtSize(e.size) : "…"));
+    box.append(im, no); b.append(box, cap);
+    b.addEventListener("click", () => openViewer(i));
+    grid.appendChild(b);
+  });
   const has = pages.length > 0;
-  $("empty").hidden = has;
-  $("actions").hidden = !has;
-  $("clearBox").hidden = !has;
-  if (!keepMeta) {
-    const total = pages.reduce((s, p) => s + p.blob.size, 0);
-    $("meta").textContent = has ? `共 ${pages.length} 頁，預估約 ${fmtSize(total)}` : "";
-  }
+  $("empty").hidden = has; $("hint").hidden = !has;
+  $("actions").hidden = !has; $("clearBox").hidden = !has;
+  for (const b of $("segLimit").children) b.classList.toggle("on", +b.dataset.mb === targetMB);
+  if (progress) return;
+
+  const total = estTotal(), over = has && total > limitBytes();
+  const lowered = quality < LADDER[0] && pages.some(p => p.mode !== "bw");
+  $("meta").textContent = !has ? "" :
+    `共 ${pages.length} 頁・約 ${fmtSize(total)}／上限 ${targetMB} MB` + (lowered && !over ? "・已自動調低畫質" : "");
+  if (over) {
+    const tips = [];
+    if (pages.some(p => p.mode !== "bw")) tips.push("把純文字的頁面改成黑白");
+    if (targetMB < 10) tips.push("上限改選 10MB");
+    tips.push("分成兩份傳送");
+    setWarn("warnOver", `目前約 ${fmtSize(total)}，超過 ${targetMB}MB 上限（畫質已調到最低）。建議：${tips.join("，或")}。`);
+  } else setWarn("warnOver", "");
+  updateViewer();
+}
+
+function openViewer(i) { if (busy) return; viewing = i; $("viewer").hidden = false; updateViewer(); $("vDone").focus(); }
+function closeViewer() { viewing = -1; $("viewer").hidden = true; $("vImg").removeAttribute("src"); }
+function updateViewer() {
+  const p = pages[viewing];
+  if (!p) { if (!$("viewer").hidden) closeViewer(); return; }
+  const e = shown(p);
+  if (e) $("vImg").src = urlOf(e);
+  $("vImg").alt = `第 ${viewing + 1} 頁`;
+  $("vTitle").textContent = `第 ${viewing + 1} 頁・${MODE_NAME[p.mode]}・${e ? fmtSize(e.size) : ""}`;
+  for (const b of $("segMode").children) b.classList.toggle("on", b.dataset.mode === p.mode);
+  $("vAll").textContent = `全部頁面都改成${MODE_NAME[p.mode]}`;
+  $("vAll").hidden = pages.length < 2;
 }
 
 function setBusy(b) {
   busy = b;
   $("lbCam").classList.toggle("off", b); $("lbAlbum").classList.toggle("off", b);
-  $("make").disabled = b; $("clear").disabled = b;
+  for (const el of document.querySelectorAll("#make,#clear,#vAll,#vDone,.seg button")) el.disabled = b;
 }
 
 function dropPdf() { pdfFile = null; $("result").hidden = true; }
 
+// ── 產生 PDF ──
 async function makePdf() {
   if (!pages.length || busy) return;
-  setBusy(true); warn("");
+  setBusy(true);
   $("make").textContent = "產生中…";
   try {
-    const doc = await PDFLib.PDFDocument.create();
+    const L = PDFLib, doc = await L.PDFDocument.create();
     for (const p of pages) {
-      const img = await doc.embedJpg(await p.blob.arrayBuffer());
+      const e = cur(p);
       // 橫拍的照片用橫向 A4，直拍用直向 A4；影像等比例縮放後置中
       const [pw, ph] = p.w > p.h ? [A4[1], A4[0]] : A4;
       const s = Math.min(pw / p.w, ph / p.h);
+      const box = { x: (pw - p.w * s) / 2, y: (ph - p.h * s) / 2, width: p.w * s, height: p.h * s };
       const page = doc.addPage([pw, ph]);
-      page.drawImage(img, { x: (pw - p.w * s) / 2, y: (ph - p.h * s) / 2, width: p.w * s, height: p.h * s });
+      if (p.mode === "bw") {
+        const ref = doc.context.register(doc.context.stream(e.bits, {
+          Type: "XObject", Subtype: "Image", Width: p.w, Height: p.h,
+          ColorSpace: "DeviceGray", BitsPerComponent: 1, Filter: "FlateDecode"
+        }));
+        const name = page.node.newXObject("Bw", ref);
+        page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(box.width, 0, 0, box.height, box.x, box.y), L.drawObject(name), L.popGraphicsState());
+      } else {
+        page.drawImage(await doc.embedJpg(await e.blob.arrayBuffer()), box);
+      }
     }
     const bytes = await doc.save();
     pdfFile = new File([bytes], todayName(), { type: "application/pdf" });
-    $("resultSub").textContent = `${pdfFile.name}・${pages.length} 頁・${fmtSize(pdfFile.size)}`;
+    $("resultSub").textContent = `${pdfFile.name}・${pages.length} 頁・${fmtSize(pdfFile.size)}` + (pdfFile.size > targetMB * MB ? `（超過 ${targetMB}MB 上限）` : "");
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
     $("share").hidden = !canShare;
     $("download").classList.toggle("primary", !canShare);
     $("result").hidden = false;
     $("result").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (e) {
-    warn("產生 PDF 失敗。請按「清除本次文件」後重新拍攝；如果頁數很多，請分成兩份。");
+    setWarn("warnFail", "產生 PDF 失敗。請按「清除本次文件」後重新拍攝；如果頁數很多，請分成兩份。");
   } finally {
     $("make").textContent = "產生 PDF";
     setBusy(false);
@@ -222,9 +437,10 @@ function downloadPdf() {
 
 // 清除記憶體中的所有影像與 PDF
 function clearAll() {
-  for (const p of pages) URL.revokeObjectURL(p.url);
-  pages = []; dropPdf(); warn("");
-  $("grid").innerHTML = "";
+  closeViewer();
+  for (const p of pages) { clearCache(p); p.master = null; }
+  pages = []; quality = LADDER[0]; dropPdf();
+  setWarn("warnFail", ""); setWarn("warnOver", "");
   render();
 }
 
@@ -234,6 +450,10 @@ for (const id of ["cam", "album"]) {
     addFiles(files).finally(() => { e.target.value = ""; });
   });
 }
+$("segLimit").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTarget(+b.dataset.mb); });
+$("segMode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode, false); });
+$("vAll").addEventListener("click", () => { const p = pages[viewing]; if (p) setMode(p.mode, true); });
+$("vDone").addEventListener("click", closeViewer);
 $("make").addEventListener("click", makePdf);
 $("share").addEventListener("click", sharePdf);
 $("download").addEventListener("click", downloadPdf);
