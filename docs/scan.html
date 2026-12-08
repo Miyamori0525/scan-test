@@ -842,7 +842,8 @@ function showResult() {
 
 async function sharePdf() {
   if (!pdfFile) return;
-  try { await navigator.share({ files: [pdfFile], title: pdfFile.name }); }
+  // 只傳檔案、不附標題文字：iPhone 上若同時附文字，「拷貝」和部分 App 只會拿到那段文字而不是 PDF
+  try { await navigator.share({ files: [pdfFile] }); }
   catch (e) { if (e && e.name !== "AbortError") toast("無法開啟分享，請改按「下載」"); }
 }
 
