@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- 資料安全：connect-src 'none' 讓瀏覽器直接擋掉任何對外傳送資料的動作 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<!-- 資料安全：connect-src 'none' 讓瀏覽器直接擋掉任何對外傳送資料的動作。
+     connect-src 只允許 data:（OpenCV.js 讀取它自己內嵌在檔案裡的資料，不經過網路），不允許連到任何網址。
+     'unsafe-eval' 是 OpenCV.js（裁邊用的影像處理套件）執行所必需；所有程式都放在本站，沒有外部來源。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src data:; form-action 'none'; object-src 'none'; base-uri 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a5f">
@@ -33,6 +35,7 @@
   .pg .im { position:relative; aspect-ratio:210/297; background:#fff; }
   .pg img { width:100%; height:100%; object-fit:contain; display:block; }
   .pg .no { position:absolute; left:6px; top:6px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 7px; }
+  .pg .chk { position:absolute; left:0; right:0; bottom:0; background:var(--new); color:#fff; font-size:12px; font-weight:700; padding:3px 0; }
   .pg .cap { font-size:12.5px; color:var(--muted); padding:5px 2px 6px; border-top:1px solid var(--line); white-space:nowrap; }
   .pg .cap b { color:var(--navy); font-weight:600; }
   .empty { text-align:center; color:var(--muted); padding:36px 0; font-size:15px; line-height:1.7; }
@@ -48,14 +51,29 @@
   .seg button.on { background:var(--navy); color:#fff; font-weight:600; }
   .seg button[disabled] { opacity:.45; }
   [hidden] { display:none !important; }
-  #viewer { position:fixed; inset:0; z-index:20; background:#15181d; display:flex; flex-direction:column; }
-  #viewer .top { display:flex; align-items:center; gap:10px; color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
-  #viewer .top div { flex:1; font-size:16px; }
-  #viewer .top .btn { flex:0 0 auto; min-height:44px; padding:6px 20px; border-color:#fff; }
-  #viewer .img { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:0 8px; }
-  #viewer img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; }
-  #viewer .panel { background:var(--bg); padding:12px 12px calc(env(safe-area-inset-bottom) + 12px); display:flex; flex-direction:column; gap:10px; }
-  #viewer .panel p { margin:0; font-size:13px; color:var(--muted); }
+  /* 全螢幕畫面：放大檢查（viewer）與調整裁切（cropper）共用 */
+  .sheet { position:fixed; inset:0; z-index:20; background:#15181d; display:flex; flex-direction:column; }
+  .sheet .top { display:flex; align-items:center; gap:10px; color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
+  .sheet .top div { flex:1; font-size:16px; }
+  .sheet .top .btn { flex:0 0 auto; min-height:44px; padding:6px 20px; border-color:#fff; }
+  .sheet .img { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:0 8px; }
+  .sheet .img > img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; }
+  .sheet .panel { background:var(--bg); padding:12px 12px calc(env(safe-area-inset-bottom) + 12px); display:flex; flex-direction:column; gap:10px; }
+  .sheet .panel p { margin:0; font-size:13px; color:var(--muted); }
+  .sheet .panel .btn { min-height:48px; font-size:16px; }
+  #cropper { z-index:21; }
+  #cStage { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; touch-action:none; overflow:hidden; }
+  #cBox { position:relative; }
+  #cBox img { width:100%; height:100%; display:block; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; pointer-events:none; }
+  #cSvg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  #cPoly { fill:rgba(56,132,255,.16); stroke:#3b8bff; stroke-width:2.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+  .hd { position:absolute; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; touch-action:none; cursor:grab; }
+  .hd::after { content:""; position:absolute; inset:14px; border-radius:50%; background:#3b8bff; border:3px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.6); }
+  .hd:focus-visible { outline:3px solid #fff; }
+  #loupe { position:fixed; z-index:22; width:124px; height:124px; border-radius:50%; border:3px solid #fff; box-shadow:0 3px 14px rgba(0,0,0,.6); background-color:#222; background-repeat:no-repeat; pointer-events:none; }
+  #loupe::before, #loupe::after { content:""; position:absolute; background:#ff3b30; }
+  #loupe::before { left:50%; top:calc(50% - 12px); width:1.5px; height:24px; margin-left:-.75px; }
+  #loupe::after { top:50%; left:calc(50% - 12px); height:1.5px; width:24px; margin-top:-.75px; }
   #toast { position:fixed; z-index:30; left:50%; bottom:calc(env(safe-area-inset-bottom) + 30px); transform:translateX(-50%); background:#111; color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; text-align:center; }
 </style>
 </head>
@@ -77,7 +95,7 @@
   <div id="warnFail"></div>
   <div class="meta" id="meta" aria-live="polite"></div>
   <div class="grid" id="grid"></div>
-  <div class="hint" id="hint" hidden>點一下頁面可以放大檢查，並切換彩色／灰階／黑白</div>
+  <div class="hint" id="hint" hidden>點一下頁面可以放大檢查、調整裁切，並切換彩色／灰階／黑白</div>
   <div class="empty" id="empty">還沒有照片<br>按上面的「拍照」開始，拍完一頁可以再按一次拍下一頁</div>
   <div id="warnOver" aria-live="polite"></div>
 
@@ -106,7 +124,7 @@
   </div>
 </main>
 
-<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="檢查頁面">
+<div id="viewer" class="sheet" hidden role="dialog" aria-modal="true" aria-label="檢查頁面">
   <div class="top"><div id="vTitle"></div><button class="btn" id="vDone">完成</button></div>
   <div class="img"><img id="vImg" alt=""></div>
   <div class="panel">
@@ -115,26 +133,58 @@
       <button type="button" data-mode="gray">灰階</button>
       <button type="button" data-mode="bw">黑白</button>
     </div>
-    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。</p>
+    <div class="row" id="vTools">
+      <button class="btn" id="vCrop">調整裁切</button>
+      <button class="btn" id="vEnh" aria-pressed="true"></button>
+    </div>
+    <p>有簽名或印章的頁面請用彩色；純文字頁改成黑白，檔案最小。證件或相片如果顏色變淡，請把「增強」關掉。</p>
     <button class="btn" id="vAll"></button>
   </div>
 </div>
+
+<div id="cropper" class="sheet" hidden role="dialog" aria-modal="true" aria-label="調整裁切">
+  <div class="top"><div id="cTitle"></div><button class="btn" id="cCancel">取消</button></div>
+  <div id="cStage">
+    <div id="cBox">
+      <img id="cImg" alt="原始照片">
+      <svg id="cSvg" preserveAspectRatio="none"><polygon id="cPoly"/></svg>
+      <div class="hd" data-i="0" tabindex="0" role="slider" aria-label="左上角"></div>
+      <div class="hd" data-i="1" tabindex="0" role="slider" aria-label="右上角"></div>
+      <div class="hd" data-i="2" tabindex="0" role="slider" aria-label="右下角"></div>
+      <div class="hd" data-i="3" tabindex="0" role="slider" aria-label="左下角"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <p>拖曳四個藍色圓點，對準紙張的四個角</p>
+    <div class="row">
+      <button class="btn" id="cAuto">自動偵測</button>
+      <button class="btn" id="cFull">整張不裁</button>
+    </div>
+    <button class="btn primary" id="cDone">完成</button>
+  </div>
+</div>
+<div id="loupe" hidden></div>
 <div id="toast"></div>
 
 <script src="lib/pdf-lib.min.js"></script>
+<script src="lib/jscanify.js"></script>
 <script>
 "use strict";
 // ── 設定 ──
-const MAX_SIDE = 2000;                 // 長邊縮到 2000 px，約等於 A4 200 DPI
-const MASTER_Q = 0.92;                 // 記憶體中底稿的品質（切換顏色、調整畫質時從底稿重做）
+const MASTER_SIDE = 3000;              // 底稿（未裁切的原始照片）長邊上限；留大一點，裁掉桌面後紙張仍夠清楚
+const MAX_SIDE = 2000;                 // 輸出頁面長邊上限，約等於 A4 200 DPI
+const MASTER_Q = 0.9;                  // 記憶體中底稿的品質
 const LADDER = [0.7, 0.6, 0.5, 0.4];   // JPEG 品質：預設 0.7，超過上限時逐級往下，最低 0.4（字仍清楚）
 const SAFETY = 0.97;                   // 預留 3% 空間，確保實際檔案不會剛好超過上限
+const DETECT_SIDE = 800;               // 偵測紙張邊緣時使用的縮圖大小
+const CV_WAIT_MS = 45000;              // 第一次下載裁邊套件最多等這麼久，逾時就先不裁邊
 const MB = 1024 * 1024;
 const A4 = [595.28, 841.89];           // A4 的寬、高（PDF 單位：點）
 const MODE_NAME = { color: "彩色", gray: "灰階", bw: "黑白" };
 
 // 所有照片只放在記憶體的這個陣列裡，不寫入 localStorage / IndexedDB
-// 每頁：{ master: 底稿 Blob, w, h, mode, cache: Map(品質或 "bw" → { blob, size, bits?, url? }) }
+// 每頁：{ master: 原始照片底稿, mw, mh, corners: 四角（底稿座標，null=整張）, flag: 是否標示「未裁切」,
+//         enhance, mode, prep: 裁切＋增強後的影像, w, h, cache: Map(品質或 "bw" → { blob, size, bits?, url? }) }
 let pages = [];
 let quality = LADDER[0];
 let targetMB = 5;
@@ -144,6 +194,7 @@ let viewing = -1;
 
 const $ = id => document.getElementById(id);
 const fmtSize = n => n < MB ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / MB).toFixed(1) + " MB";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let toastTimer;
 function toast(msg) {
@@ -162,27 +213,181 @@ function todayName() {
 
 // ── 影像處理（全部在這支裝置的瀏覽器裡完成）──
 const toBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("toBlob")), type, q));
-const freeCanvas = cv => { cv.width = cv.height = 0; };   // 立刻釋放記憶體（iPhone 記憶體較少）
+const freeCanvas = cv => { if (cv) cv.width = cv.height = 0; };   // 立刻釋放記憶體（iPhone 記憶體較少）
+function newCanvas(w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  return c;
+}
+function scaledCopy(src, maxSide) {
+  const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const c = newCanvas(Math.max(1, Math.round(src.width * k)), Math.max(1, Math.round(src.height * k)));
+  c.getContext("2d", { willReadFrequently: true }).drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
 
-// 把照片（或底稿）解碼到畫布上，依手機拍攝方向轉正，長邊不超過 MAX_SIDE
-async function decodeToCanvas(blob) {
+// 把照片解碼到畫布上，依手機拍攝方向轉正，長邊不超過 maxSide
+async function decodeToCanvas(blob, maxSide) {
   const src = URL.createObjectURL(blob);
   try {
     const img = new Image();
     img.src = src;
     await img.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(1, Math.round(img.naturalWidth * scale));
-    const h = Math.max(1, Math.round(img.naturalHeight * scale));
-    const cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = newCanvas(Math.max(1, Math.round(img.naturalWidth * scale)), Math.max(1, Math.round(img.naturalHeight * scale)));
     const ctx = cv.getContext("2d", { willReadFrequently: true });
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
     img.src = "";
     return cv;
   } finally {
     URL.revokeObjectURL(src);
+  }
+}
+
+// ── 裁邊套件（OpenCV.js + jscanify）：頁面開啟後在背景載入，載入失敗時整頁仍可使用，只是不裁邊 ──
+let cvUp = false;
+const cvReady = new Promise(done => {
+  const start = () => {
+    const s = document.createElement("script");
+    s.src = "lib/opencv.js"; s.async = true;
+    s.onerror = () => done(false);
+    s.onload = async () => {
+      try {
+        if (typeof cv === "undefined") return done(false);
+        if (typeof cv.then === "function" && !cv.Mat) {
+          const m = await new Promise(r => cv.then(x => r({ x })));   // 包一層，避免重複解析
+          if (m.x && m.x.Mat) window.cv = m.x;
+        }
+        if (!cv.Mat) await new Promise(r => { cv.onRuntimeInitialized = r; });
+        cvUp = true; done(true);
+      } catch (e) { done(false); }
+    };
+    document.head.appendChild(s);
+  };
+  if (document.readyState === "complete") start(); else window.addEventListener("load", start);
+});
+cvReady.then(() => { if (!busy) render(); });
+const waitCv = () => cvUp ? Promise.resolve(true) : Promise.race([cvReady, sleep(CV_WAIT_MS).then(() => false)]);
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// 四角順序固定為：左上、右上、右下、左下
+function quadArea(q) {
+  let a = 0;
+  for (let i = 0; i < 4; i++) { const p = q[i], n = q[(i + 1) % 4]; a += p.x * n.y - n.x * p.y; }
+  return Math.abs(a) / 2;
+}
+function isConvex(q) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+    const z = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(z) < 1e-6) return false;
+    if (sign && Math.sign(z) !== sign) return false;
+    sign = Math.sign(z);
+  }
+  return true;
+}
+const fullQuad = (w, h) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+
+// 由輪廓取得四角（jscanify），並檢查是否合理：四角齊全、外凸、面積夠大、形狀與輪廓相符
+function quadFromContour(scan, contour, W, H) {
+  if (!contour) return null;
+  const cArea = cv.contourArea(contour);
+  const c = scan.getCornerPoints(contour);
+  const q = [c.topLeftCorner, c.topRightCorner, c.bottomRightCorner, c.bottomLeftCorner];
+  if (q.some(p => !p) || !isConvex(q)) return null;
+  const a = quadArea(q);
+  if (a < W * H * 0.15 || cArea < a * 0.7) return null;
+  return q.map(p => ({ x: p.x, y: p.y }));
+}
+
+// 自動偵測紙張四角。先用 jscanify 的邊緣偵測；找不到時改用「紙比桌面亮」的方式再試一次。
+function detectCorners(srcCanvas) {
+  const small = scaledCopy(srcCanvas, DETECT_SIDE), k = small.width / srcCanvas.width;
+  const W = small.width, H = small.height, scan = new jscanify();
+  const mats = [];
+  const M = () => { const m = new cv.Mat(); mats.push(m); return m; };
+  try {
+    const rgba = cv.imread(small); mats.push(rgba);
+    const gray = M(); cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
+
+    let c1 = scan.findPaperContour(gray), quad = quadFromContour(scan, c1, W, H);
+    if (c1) c1.delete();
+
+    if (!quad) {
+      const th = M(); cv.threshold(gray, th, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+      const ker = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(15, 15)); mats.push(ker);
+      cv.morphologyEx(th, th, cv.MORPH_CLOSE, ker);
+      const cs = new cv.MatVector(), hi = M();
+      cv.findContours(th, cs, hi, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+      let best = null, bestA = 0;
+      for (let i = 0; i < cs.size(); i++) {
+        const c = cs.get(i), a = cv.contourArea(c);
+        if (a > bestA) { if (best) best.delete(); best = c; bestA = a; } else c.delete();
+      }
+      cs.delete();
+      quad = quadFromContour(scan, best, W, H);
+      if (best) best.delete();
+    }
+    return quad && quad.map(p => ({ x: p.x / k, y: p.y / k }));
+  } catch (e) {
+    return null;
+  } finally {
+    for (const m of mats) m.delete();
+    freeCanvas(small);
+  }
+}
+
+// 依四角把紙張拉正成長方形（jscanify.extractPaper），輸出長邊不超過 MAX_SIDE
+function warp(src, q) {
+  const w0 = Math.max(dist(q[0], q[1]), dist(q[3], q[2])), h0 = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+  const k = Math.min(1, MAX_SIDE / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  return new jscanify().extractPaper(src, w, h, {
+    topLeftCorner: q[0], topRightCorner: q[1], bottomRightCorner: q[2], bottomLeftCorner: q[3]
+  });
+}
+
+// 增強：估計整頁的「紙張底色與陰影」，再把它除掉，讓紙變白、字變清楚
+function enhance(cvs) {
+  const w = cvs.width, h = cvs.height, mats = [];
+  const M = () => { const m = new cv.Mat(); mats.push(m); return m; };
+  try {
+    const src = cv.imread(cvs); mats.push(src);
+    const rgb = M(); cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);
+    const k = Math.min(1, 320 / Math.max(w, h));
+    const small = M(); cv.resize(rgb, small, new cv.Size(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), 0, 0, cv.INTER_AREA);
+    // 把文字等深色細節抹掉，只留下底色與陰影
+    const ker = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(25, 25)); mats.push(ker);
+    cv.morphologyEx(small, small, cv.MORPH_CLOSE, ker);
+    cv.GaussianBlur(small, small, new cv.Size(15, 15), 0);
+    // 底色下限：太暗的大片區域（相片、色塊）不當成陰影處理，避免被洗白
+    const g = M(); cv.cvtColor(small, g, cv.COLOR_RGB2GRAY);
+    const floor = cv.minMaxLoc(g).maxVal * 0.4;
+    const fm = new cv.Mat(small.rows, small.cols, small.type(), new cv.Scalar(floor, floor, floor)); mats.push(fm);
+    cv.max(small, fm, small);
+    const bg = M(); cv.resize(small, bg, new cv.Size(w, h), 0, 0, cv.INTER_LINEAR);
+    const out = M(); cv.divide(rgb, bg, out, 255);
+    out.convertTo(out, -1, 1.12, -22);   // 略為提高對比
+    cv.imshow(cvs, out);
+  } finally {
+    for (const m of mats) m.delete();
+  }
+}
+
+// 產生某一頁「裁切＋增強後」的影像（之後的彩色／灰階／黑白與壓縮都從這張做）
+async function prepare(p, decoded) {
+  const src = decoded || await decodeToCanvas(p.master, MASTER_SIDE);
+  let out = null;
+  try {
+    if (cvUp && p.corners) { try { out = warp(src, p.corners); } catch (e) { out = null; } }
+    if (!out) out = scaledCopy(src, MAX_SIDE);
+    if (cvUp && p.enhance) { try { enhance(out); } catch (e) { /* 增強失敗就用未增強的影像 */ } }
+    p.prep = await toBlob(out, "image/jpeg", 0.92);
+    p.w = out.width; p.h = out.height;
+  } finally {
+    freeCanvas(out); if (!decoded) freeCanvas(src);
   }
 }
 
@@ -242,24 +447,34 @@ const cur = p => p.cache.get(keyOf(p, quality));
 const shown = p => cur(p) || p.cache.values().next().value;
 const urlOf = e => e.url || (e.url = URL.createObjectURL(e.blob));
 function clearCache(p) { for (const e of p.cache.values()) if (e.url) URL.revokeObjectURL(e.url); p.cache.clear(); }
+function invalidate(p) { clearCache(p); p.prep = null; }   // 裁切或增強改變時，整頁重做
 
 async function ensure(p, q) {
   const k = keyOf(p, q);
   if (p.cache.has(k)) return;
-  const cv = await decodeToCanvas(p.master);
+  if (!p.prep) await prepare(p);
+  const cv = await decodeToCanvas(p.prep, MAX_SIDE);
   try { p.cache.set(k, await encode(cv, p.mode, q)); }
   finally { freeCanvas(cv); }
 }
 
-// 讀取一張新照片 → 做成底稿，並先用預設品質處理好
+// 讀取一張新照片 → 留下底稿 → 自動找四角 → 裁切增強 → 先用預設品質處理好
 async function processPhoto(file) {
-  const cv = await decodeToCanvas(file);
+  const src = await decodeToCanvas(file, MASTER_SIDE);
   try {
-    const master = await toBlob(cv, "image/jpeg", MASTER_Q);
-    const p = { master, w: cv.width, h: cv.height, mode: "color", cache: new Map() };
-    p.cache.set(LADDER[0], await encode(cv, "color", LADDER[0]));
+    const p = { master: await toBlob(src, "image/jpeg", MASTER_Q), mw: src.width, mh: src.height,
+                corners: null, flag: false, enhance: true, mode: "color", prep: null, w: 0, h: 0, cache: new Map() };
+    if (!cvUp) $("meta").textContent = "正在準備裁邊功能（第一次使用需要下載，請稍候）…";
+    if (await waitCv()) {
+      const q = detectCorners(src);
+      // 找不到紙張邊緣，或偵測結果幾乎等於整張照片 → 保留整張，並標示「未裁切」讓同仁知道
+      p.corners = q && quadArea(q) < src.width * src.height * 0.96 ? q : null;
+      p.flag = !p.corners;
+    }
+    await prepare(p, src);
+    await ensure(p, LADDER[0]);
     return p;
-  } finally { freeCanvas(cv); }
+  } finally { freeCanvas(src); }
 }
 
 // 預估整份 PDF 大小 = 各頁影像 + 少量 PDF 結構
@@ -312,6 +527,12 @@ function setMode(mode, all) {
   }).then(() => { if (all) toast(`全部 ${pages.length} 頁已改成${MODE_NAME[mode]}`); });
 }
 
+function toggleEnhance() {
+  const p = pages[viewing];
+  if (!p) return;
+  return work(async () => { $("vTitle").textContent = "處理中…"; p.enhance = !p.enhance; invalidate(p); });
+}
+
 function setTarget(mb) {
   if (mb === targetMB) return;
   targetMB = mb;
@@ -325,14 +546,16 @@ function render(progress) {
   pages.forEach((p, i) => {
     const e = shown(p);
     const b = document.createElement("button"); b.type = "button"; b.className = "pg";
-    b.setAttribute("aria-label", `第 ${i + 1} 頁，${MODE_NAME[p.mode]}，點一下放大`);
+    b.setAttribute("aria-label", `第 ${i + 1} 頁，${MODE_NAME[p.mode]}${p.flag ? "，未裁切" : ""}，點一下放大`);
     const box = document.createElement("div"); box.className = "im";
     const im = document.createElement("img"); im.alt = ""; if (e) im.src = urlOf(e);
     const no = document.createElement("span"); no.className = "no"; no.textContent = i + 1;
+    box.append(im, no);
+    if (p.flag) { const c = document.createElement("span"); c.className = "chk"; c.textContent = "未裁切"; box.appendChild(c); }
     const cap = document.createElement("div"); cap.className = "cap";
     if (p.mode !== "color") { const m = document.createElement("b"); m.textContent = MODE_NAME[p.mode] + "・"; cap.appendChild(m); }
     cap.appendChild(document.createTextNode(e ? fmtSize(e.size) : "…"));
-    box.append(im, no); b.append(box, cap);
+    b.append(box, cap);
     b.addEventListener("click", () => openViewer(i));
     grid.appendChild(b);
   });
@@ -344,8 +567,10 @@ function render(progress) {
 
   const total = estTotal(), over = has && total > limitBytes();
   const lowered = quality < LADDER[0] && pages.some(p => p.mode !== "bw");
+  const nFlag = pages.filter(p => p.flag).length;
   $("meta").textContent = !has ? "" :
-    `共 ${pages.length} 頁・約 ${fmtSize(total)}／上限 ${targetMB} MB` + (lowered && !over ? "・已自動調低畫質" : "");
+    `共 ${pages.length} 頁・約 ${fmtSize(total)}／上限 ${targetMB} MB` + (lowered && !over ? "・已自動調低畫質" : "") +
+    (nFlag ? `・有 ${nFlag} 頁沒有自動裁切，需要的話請點進去調整` : "");
   if (over) {
     const tips = [];
     if (pages.some(p => p.mode !== "bw")) tips.push("把純文字的頁面改成黑白");
@@ -364,8 +589,12 @@ function updateViewer() {
   const e = shown(p);
   if (e) $("vImg").src = urlOf(e);
   $("vImg").alt = `第 ${viewing + 1} 頁`;
-  $("vTitle").textContent = `第 ${viewing + 1} 頁・${MODE_NAME[p.mode]}・${e ? fmtSize(e.size) : ""}`;
+  $("vTitle").textContent = `第 ${viewing + 1} 頁・${MODE_NAME[p.mode]}・${e ? fmtSize(e.size) : ""}` + (p.flag ? "・未裁切" : "");
   for (const b of $("segMode").children) b.classList.toggle("on", b.dataset.mode === p.mode);
+  $("vTools").hidden = !cvUp;
+  $("vEnh").textContent = p.enhance ? "增強：開" : "增強：關";
+  $("vEnh").setAttribute("aria-pressed", p.enhance);
+  $("vEnh").classList.toggle("primary", p.enhance);
   $("vAll").textContent = `全部頁面都改成${MODE_NAME[p.mode]}`;
   $("vAll").hidden = pages.length < 2;
 }
@@ -373,10 +602,107 @@ function updateViewer() {
 function setBusy(b) {
   busy = b;
   $("lbCam").classList.toggle("off", b); $("lbAlbum").classList.toggle("off", b);
-  for (const el of document.querySelectorAll("#make,#clear,#vAll,#vDone,.seg button")) el.disabled = b;
+  for (const el of document.querySelectorAll("#make,#clear,#vAll,#vDone,#vCrop,#vEnh,.seg button")) el.disabled = b;
 }
 
 function dropPdf() { pdfFile = null; $("result").hidden = true; }
+
+// ── 手動調整四角 ──
+let crop = null;   // { i, mw, mh, pts: 四角（底稿座標）, url, s: 顯示比例, drag }
+const HD = [...document.querySelectorAll(".hd")];
+
+function openCropper() {
+  const p = pages[viewing];
+  if (!p || busy || !cvUp) return;
+  crop = { i: viewing, mw: p.mw, mh: p.mh, pts: (p.corners || fullQuad(p.mw, p.mh)).map(c => ({ x: c.x, y: c.y })),
+           url: URL.createObjectURL(p.master), s: 1, drag: null };
+  $("cImg").src = crop.url;
+  $("loupe").style.backgroundImage = `url("${crop.url}")`;
+  $("cSvg").setAttribute("viewBox", `0 0 ${p.mw} ${p.mh}`);
+  $("cTitle").textContent = `調整裁切・第 ${viewing + 1} 頁`;
+  $("cropper").hidden = false;
+  layoutCrop();
+}
+function closeCropper() {
+  if (!crop) return;
+  URL.revokeObjectURL(crop.url);
+  $("cImg").removeAttribute("src"); $("loupe").style.backgroundImage = ""; $("loupe").hidden = true;
+  $("cropper").hidden = true; crop = null;
+}
+function layoutCrop() {
+  if (!crop) return;
+  const st = $("cStage").getBoundingClientRect(), pad = 28;
+  crop.s = Math.max(0.01, Math.min((st.width - pad * 2) / crop.mw, (st.height - pad * 2) / crop.mh));
+  $("cBox").style.width = crop.mw * crop.s + "px"; $("cBox").style.height = crop.mh * crop.s + "px";
+  drawCrop();
+}
+function drawCrop() {
+  $("cPoly").setAttribute("points", crop.pts.map(p => `${p.x},${p.y}`).join(" "));
+  HD.forEach((h, i) => { h.style.left = crop.pts[i].x * crop.s + "px"; h.style.top = crop.pts[i].y * crop.s + "px"; });
+}
+function showLoupe(pt, cx, cy) {
+  const L = $("loupe"), Z = 2.5, R = 62, k = crop.s * Z;
+  L.style.backgroundSize = `${crop.mw * k}px ${crop.mh * k}px`;
+  L.style.backgroundPosition = `${R - 3 - pt.x * k}px ${R - 3 - pt.y * k}px`;
+  const top = cy - 170 < 8 ? cy + 50 : cy - 170;
+  L.style.left = Math.max(6, Math.min(window.innerWidth - 130, cx - R)) + "px"; L.style.top = top + "px";
+  L.hidden = false;
+}
+const clampPt = p => ({ x: Math.max(0, Math.min(crop.mw, p.x)), y: Math.max(0, Math.min(crop.mh, p.y)) });
+HD.forEach((h, i) => {
+  h.addEventListener("pointerdown", e => {
+    if (!crop) return;
+    e.preventDefault(); h.setPointerCapture(e.pointerId);
+    // 記住手指與圓點的距離，拖曳時圓點不會突然跳到手指正下方
+    crop.drag = { i, dx: crop.pts[i].x - e.clientX / crop.s, dy: crop.pts[i].y - e.clientY / crop.s };
+    showLoupe(crop.pts[i], e.clientX, e.clientY);
+  });
+  h.addEventListener("pointermove", e => {
+    if (!crop || !crop.drag || crop.drag.i !== i) return;
+    crop.pts[i] = clampPt({ x: e.clientX / crop.s + crop.drag.dx, y: e.clientY / crop.s + crop.drag.dy });
+    drawCrop(); showLoupe(crop.pts[i], e.clientX, e.clientY);
+  });
+  const end = () => { if (crop) crop.drag = null; $("loupe").hidden = true; };
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+  // 鍵盤：方向鍵微調
+  h.addEventListener("keydown", e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || !crop) return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 20 : 4) / crop.s;
+    crop.pts[i] = clampPt({ x: crop.pts[i].x + d[0] * step, y: crop.pts[i].y + d[1] * step });
+    drawCrop();
+  });
+});
+
+async function cropAuto() {
+  if (!crop || crop.busy) return;
+  crop.busy = true; $("cAuto").textContent = "偵測中…";
+  const mine = crop;
+  let q = null;
+  try {
+    const src = await decodeToCanvas(pages[mine.i].master, MASTER_SIDE);
+    q = detectCorners(src); freeCanvas(src);
+  } catch (e) { q = null; }
+  $("cAuto").textContent = "自動偵測";
+  mine.busy = false;
+  if (crop !== mine) return;
+  if (q) { crop.pts = q; drawCrop(); } else toast("找不到紙張邊緣，請手動拖曳四個角");
+}
+function cropFull() { if (crop) { crop.pts = fullQuad(crop.mw, crop.mh); drawCrop(); } }
+function cropDone() {
+  if (!crop) return;
+  const q = crop.pts, p = pages[crop.i];
+  if (!isConvex(q) || quadArea(q) < crop.mw * crop.mh * 0.03) { toast("四個角的位置不正確，請重新調整"); return; }
+  const f = fullQuad(crop.mw, crop.mh);
+  const whole = q.every((c, i) => dist(c, f[i]) < 3);
+  closeCropper();
+  if (!p) return;
+  return work(async () => {
+    $("vTitle").textContent = "處理中…";
+    p.corners = whole ? null : q; p.flag = false; invalidate(p);
+  });
+}
 
 // ── 產生 PDF ──
 async function makePdf() {
@@ -387,7 +713,7 @@ async function makePdf() {
     const L = PDFLib, doc = await L.PDFDocument.create();
     for (const p of pages) {
       const e = cur(p);
-      // 橫拍的照片用橫向 A4，直拍用直向 A4；影像等比例縮放後置中
+      // 橫的頁面用橫向 A4，直的用直向 A4；影像等比例縮放後置中
       const [pw, ph] = p.w > p.h ? [A4[1], A4[0]] : A4;
       const s = Math.min(pw / p.w, ph / p.h);
       const box = { x: (pw - p.w * s) / 2, y: (ph - p.h * s) / 2, width: p.w * s, height: p.h * s };
@@ -437,8 +763,8 @@ function downloadPdf() {
 
 // 清除記憶體中的所有影像與 PDF
 function clearAll() {
-  closeViewer();
-  for (const p of pages) { clearCache(p); p.master = null; }
+  closeCropper(); closeViewer();
+  for (const p of pages) { clearCache(p); p.master = null; p.prep = null; }
   pages = []; quality = LADDER[0]; dropPdf();
   setWarn("warnFail", ""); setWarn("warnOver", "");
   render();
@@ -454,6 +780,13 @@ $("segLimit").addEventListener("click", e => { const b = e.target.closest("butto
 $("segMode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode, false); });
 $("vAll").addEventListener("click", () => { const p = pages[viewing]; if (p) setMode(p.mode, true); });
 $("vDone").addEventListener("click", closeViewer);
+$("vCrop").addEventListener("click", openCropper);
+$("vEnh").addEventListener("click", toggleEnhance);
+$("cCancel").addEventListener("click", closeCropper);
+$("cAuto").addEventListener("click", cropAuto);
+$("cFull").addEventListener("click", cropFull);
+$("cDone").addEventListener("click", cropDone);
+window.addEventListener("resize", layoutCrop);
 $("make").addEventListener("click", makePdf);
 $("share").addEventListener("click", sharePdf);
 $("download").addEventListener("click", downloadPdf);
